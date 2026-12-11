@@ -323,14 +323,15 @@ static void run_scale_case(int learn, float true_step, float *mean_err, float *g
 
 static int test_step_learning(void) {
     float e0, g0, s0, e1, g1, s1, e2, g2, s2;
-    run_scale_case(0, 0.40f, &e0, &g0, &s0);
-    run_scale_case(1, 0.40f, &e1, &g1, &s1);
+    const float real = 0.75f * STEP_LENGTH_M;   /* a walker with shorter steps than configured */
+    run_scale_case(0, real, &e0, &g0, &s0);
+    run_scale_case(1, real, &e1, &g1, &s1);
     run_scale_case(1, STEP_LENGTH_M, &e2, &g2, &s2);
-    printf("step learning, real step 0.40 m vs assumed %.2f m: fixed step %.0f deg (%.0f%% within 45), learned %.0f deg (%.0f%%), learned step %.2f m\n",
-           STEP_LENGTH_M, e0, g0, e1, g1, s1);
+    printf("step learning, real step %.2f m vs assumed %.2f m: fixed step %.0f deg (%.0f%% within 45), learned %.0f deg (%.0f%%), learned step %.2f m\n",
+           real, STEP_LENGTH_M, e0, g0, e1, g1, s1);
     printf("step learning, real step = assumed: learned %.0f deg (%.0f%% within 45), learned step %.2f m\n", e2, g2, s2);
     srand(7);
-    return !(e1 < e0 && fabsf(s1 - 0.40f) < 0.08f && e2 < 25.0f);
+    return !(e1 < e0 && fabsf(s1 - real) < 0.15f * STEP_LENGTH_M && e2 < 25.0f);
 }
 
 static int test_steps(void) {
