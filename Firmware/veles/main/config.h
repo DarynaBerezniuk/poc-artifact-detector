@@ -28,7 +28,7 @@
 #define UPSIDE_DOWN_RECAL_G     (-0.7f)
 
 #define IMU_AXIS_IDX            {0, 1, 2}
-#define IMU_AXIS_SIGN           {1, -1, -1}
+#define IMU_AXIS_SIGN           {1, 1, 1}       /* Veles: GY-521 and GY-271 both read +Z out of the screen */
 #define MAG_AXIS_IDX            {0, 1, 2}
 #define MAG_AXIS_SIGN           {1, 1, 1}
 #define SCREEN_UP_OFFSET_DEG    0.0f
