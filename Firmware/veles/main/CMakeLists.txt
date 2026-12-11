@@ -1,0 +1,33 @@
+idf_component_register(
+    SRCS
+        "veles_main.c"
+        "ui.c"
+        "gfx.c"
+        "st7735.c"
+        "nav.c"
+        "nav_core.c"
+        "motion.c"
+        "uwb_range.c"
+        "i2c_bus.c"
+        "mpu6050.c"
+        "hmc5883l.c"
+        "madgwick.c"
+        "mag_kf.c"
+        "gyro_bias.c"
+        "pdr.c"
+        "pf.c"
+        "range_filter.c"
+        "deca_spi_esp32.c"
+        "deca_driver/deca_device.c"
+        "deca_driver/deca_params_init.c"
+    INCLUDE_DIRS
+        "."
+        "deca_driver"
+    REQUIRES
+        esp_timer
+        nvs_flash
+    PRIV_REQUIRES
+        esp_driver_gpio
+        esp_driver_spi
+        esp_driver_i2c
+)
