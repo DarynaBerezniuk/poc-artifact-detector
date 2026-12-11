@@ -20,6 +20,9 @@
 #define MAG_KF_GATE             4.0f
 #define MAG_KF_MAX_REJECTS      25
 #define MAG_KF_REF_G            0.45f
+#define MAG_DIP_NOMINAL_DEG     66.0f
+#define MAG_DIP_GATE_DEG        12.0f
+#define MAG_DIP_TAU_S           60.0f
 #define ACC_VALID_MIN_G         0.7f
 #define ACC_VALID_MAX_G         1.3f
 #define UPSIDE_DOWN_RECAL_G     (-0.7f)

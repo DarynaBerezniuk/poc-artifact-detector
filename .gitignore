@@ -1,0 +1,15 @@
+# ESP-IDF build output and local config
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# host test binaries
+Firmware/*/tools/host/replay
+Firmware/*/tools/host/sim
+
+# editor / archives
+.idea/
+.vscode/
+*.zip

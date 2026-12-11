@@ -47,6 +47,7 @@ static float dbg_acc[3], dbg_gyr[3], dbg_mag_raw[3];
 static uint32_t mag_last_ms = 0;
 static uint32_t mag_rejects = 0;
 static float dip_avg = 0.0f;
+static float dip_ref = MAG_DIP_NOMINAL_DEG;
 static int dip_n = 0;
 static bool dip_warned = false;
 static portMUX_TYPE pose_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -219,6 +220,14 @@ static void imu_step(float dt, bool count_steps) {
     if (mcal_valid && (now_ms() - mag_last_ms) < MAG_FRESH_MS) {
         float mn = sqrtf(mag_last[0] * mag_last[0] + mag_last[1] * mag_last[1] + mag_last[2] * mag_last[2]);
         mag_ok = fabsf(mn - mcal.ref) < MAG_DISTURB_FRAC * mcal.ref;
+        if (mag_ok && MAG_DIP_GATE_DEG > 0.0f && acc_ok && mn > 1e-6f) {
+            float c = -(mag_last[0] * acc[0] + mag_last[1] * acc[1] + mag_last[2] * acc[2]) / (mn * an);
+            if (c > 1.0f) c = 1.0f;
+            if (c < -1.0f) c = -1.0f;
+            float dip = asinf(c) * 180.0f / (float)M_PI;
+            mag_ok = fabsf(dip - dip_ref) < MAG_DIP_GATE_DEG;
+            if (mag_ok) dip_ref += (dt / MAG_DIP_TAU_S) * (dip - dip_ref);
+        }
     }
 
     float zero[3] = {0, 0, 0};
