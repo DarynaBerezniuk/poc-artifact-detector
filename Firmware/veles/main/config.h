@@ -98,5 +98,6 @@
 #define UI_FPS                  15
 #define LOG_CSV                 1
 #define LOG_AXES                1
+#define AXIS_TEST               1       /* print an AXISTEST line every second; set 0 once the axes are right */
 #define LOG_NAV                 1
 #define LOG_UWB_RAW             1

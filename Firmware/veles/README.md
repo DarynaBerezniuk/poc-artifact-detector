@@ -45,7 +45,7 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 ## Screen
 
-Map view, top of the screen = where you are facing, you are the green arrow in the centre. The rings auto-zoom (2/5/10/20/50 m full scale) and two of them are labelled.
+Map view, top of the screen = where you are facing, you are the green arrow in the centre. The map uses one fixed logarithmic scale up to 30 m with rings at 1, 2, 5, 10 and 20 m, so the dot always moves outwards when the range grows.
 
 - Red dot: estimated artifact position at the measured range, dashed amber ellipse = uncertainty.
 - Dotted amber circle: the mirror point, shown while the filter cannot tell the two solutions apart. Step sideways to resolve it.
@@ -81,6 +81,17 @@ make replay-log LOG=walk.log
 ```
 
 The arrow accuracy check uses the moments the range was under 0.7 m as the artifact's true position. The summary also shows what the device itself reported in its `NAV` lines, so a settings change in `config.h` can be compared with the run that made the log.
+
+## Axis check
+
+Veles may have its sensors mounted differently from Bear. With `AXIS_TEST 1` in `config.h` the monitor prints an `AXISTEST` line every second:
+
+1. Flat on a table, screen up: `up=+Z`. If not, change `IMU_AXIS_IDX` / `IMU_AXIS_SIGN` (the `sensor axis` field shows which raw axis sees gravity). Lift the top edge: `+Y` grows; lift the right edge: `+X` grows.
+2. Turn the unit clockwise on the table: `psi` grows.
+3. `dip` must read about +55..+75 (Lviv: about +66). If it is negative, flip the z sign in `MAG_AXIS_SIGN`.
+4. Changing any axis setting invalidates the saved magnetometer calibration, so the next boot asks you to rotate the unit for 20 s. Afterwards `|kf|/ref` should stay between 0.8 and 1.2 and `magok` should be 1 most of the time.
+
+Set `AXIS_TEST 0` when everything matches.
 
 ## Tuning order
 

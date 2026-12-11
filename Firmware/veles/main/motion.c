@@ -26,6 +26,7 @@ typedef struct {
     float off[3];
     float scl[3];
     float ref;
+    uint32_t axes;      /* axis config the calibration was made with, see axes_sig() */
 } mag_cal_t;
 
 static const int imu_idx[3] = IMU_AXIS_IDX;
@@ -37,13 +38,14 @@ static madgwick_t filt;
 static mag_kf_t mkf;
 static stepdet_t sdet;
 static pdr_t pdr;
-static mag_cal_t mcal = {{0, 0, 0}, {1, 1, 1}, 0.0f};
+static mag_cal_t mcal = {{0, 0, 0}, {1, 1, 1}, 0.0f, 0};
 static bool mcal_valid = false;
 static float gyro_bias[3];
 static gyro_bias_t gb;
 static float acc_scale = 1.0f;
 static float mag_last[3];
 static float dbg_acc[3], dbg_gyr[3], dbg_mag_raw[3];
+static float dbg_acc_sensor[3];   /* accelerometer before IMU_AXIS_* remapping */
 static uint32_t mag_last_ms = 0;
 static uint32_t mag_rejects = 0;
 static float dip_avg = 0.0f;
@@ -57,6 +59,14 @@ static uint32_t now_ms(void) {
     return (uint32_t)(esp_timer_get_time() / 1000);
 }
 
+/* A calibration made with different IMU_AXIS_* / MAG_AXIS_* settings is useless. */
+static uint32_t axes_sig(void) {
+    uint32_t sig = 0xA5u;
+    for (int i = 0; i < 3; i++) sig = sig * 13u + (uint32_t)(imu_idx[i] * 2 + (imu_sgn[i] > 0));
+    for (int i = 0; i < 3; i++) sig = sig * 13u + (uint32_t)(mag_idx[i] * 2 + (mag_sgn[i] > 0));
+    return sig;
+}
+
 static void remap(const float in[3], const int idx[3], const int sgn[3], float out[3]) {
     for (int i = 0; i < 3; i++) out[i] = in[idx[i]] * sgn[i];
 }
@@ -64,6 +74,7 @@ static void remap(const float in[3], const int idx[3], const int sgn[3], float o
 static bool read_imu(float acc[3], float gyr[3]) {
     float a[3], g[3];
     if (mpu6050_read(a, g) != ESP_OK) return false;
+    for (int i = 0; i < 3; i++) dbg_acc_sensor[i] = a[i];
     remap(a, imu_idx, imu_sgn, acc);
     for (int i = 0; i < 3; i++) acc[i] *= acc_scale;
     remap(g, imu_idx, imu_sgn, gyr);
@@ -86,11 +97,16 @@ static bool cal_load(void) {
     esp_err_t e = nvs_get_blob(h, NVS_KEY_MAGCAL, &tmp, &len);
     nvs_close(h);
     if (e != ESP_OK || len != sizeof(tmp) || tmp.ref < MAG_MIN_HALF_G) return false;
+    if (tmp.axes != axes_sig()) {
+        ESP_LOGW(TAG, "saved mag calibration was made with other axis settings, calibrating again");
+        return false;
+    }
     mcal = tmp;
     return true;
 }
 
 static void cal_save(void) {
+    mcal.axes = axes_sig();
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
     nvs_set_blob(h, NVS_KEY_MAGCAL, &mcal, sizeof(mcal));
@@ -398,6 +414,23 @@ static void motion_task(void *arg) {
                      dbg_mag_raw[0], dbg_mag_raw[1], dbg_mag_raw[2], mkf.m[0], mkf.m[1], mkf.m[2], kn, dip,
                      (unsigned long)mag_rejects, gb.b[0], gb.b[1], gb.b[2]);
             mag_rejects = 0;
+#endif
+#if AXIS_TEST
+            /* Body frame: x = right edge, y = top edge, z = out of the screen.
+             * Flat, screen up: gravity reads +Z. Lift the top edge: +Y grows.
+             * Lift the right edge: +X grows. Turn clockwise: psi grows. */
+            {
+                static const char ax[3] = {'X', 'Y', 'Z'};
+                int up = 0, sup = 0;
+                for (int i = 1; i < 3; i++) if (fabsf(dbg_acc[i]) > fabsf(dbg_acc[up])) up = i;
+                for (int i = 1; i < 3; i++) if (fabsf(dbg_acc_sensor[i]) > fabsf(dbg_acc_sensor[sup])) sup = i;
+                ESP_LOGI(TAG, "AXISTEST up=%c%c (flat screen-up must be +Z; sensor axis %c%c) | dip %.0f (want +55..+75) | psi %.0f (clockwise turn: grows) | |kf|/ref %.2f (want 0.8..1.2) | magok %d",
+                         dbg_acc[up] >= 0.0f ? '+' : '-', ax[up],
+                         dbg_acc_sensor[sup] >= 0.0f ? '+' : '-', ax[sup],
+                         dip_avg, p.psi * 180.0f / (float)M_PI,
+                         mcal.ref > 0.0f ? sqrtf(mkf.m[0] * mkf.m[0] + mkf.m[1] * mkf.m[1] + mkf.m[2] * mkf.m[2]) / mcal.ref : 0.0f,
+                         p.mag_ok);
+            }
 #endif
         }
     }

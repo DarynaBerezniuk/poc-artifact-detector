@@ -94,17 +94,15 @@ void ui_error(const char *line1, const char *line2) {
 #define COL_ART_DIM RGB565(150, 30, 20)
 #define COL_USER    RGB565(90, 255, 140)
 
-static const float map_scales[] = {2.0f, 5.0f, 10.0f, 20.0f, 50.0f};
-#define N_SCALES ((int)(sizeof(map_scales) / sizeof(map_scales[0])))
+/* Fixed logarithmic radius: no zoom levels, so the dot always moves outwards
+ * when the range grows, close range keeps detail and MAP_MAX_M still fits. */
+#define MAP_MAX_M   30.0f
+#define MAP_KNEE_M  1.0f
 
-/* Pick the zoom so the range circle fits, with hysteresis to avoid flicker. */
-static float map_scale(const nav_view_t *v) {
-    static int idx = 1;
-    if (!v->have_range) return map_scales[idx];
-    float r = v->range_m;
-    while (idx < N_SCALES - 1 && r > 0.9f * map_scales[idx]) idx++;
-    while (idx > 0 && r < 0.7f * map_scales[idx - 1]) idx--;
-    return map_scales[idx];
+static float map_px(float m) {
+    if (m < 0.0f) m = 0.0f;
+    if (m > MAP_MAX_M) m = MAP_MAX_M;
+    return (float)MAP_R * log1pf(m / MAP_KNEE_M) / log1pf(MAP_MAX_M / MAP_KNEE_M);
 }
 
 static void map_xy(float dist_px, float a, float *x, float *y) {
@@ -157,23 +155,22 @@ static void draw_base(const nav_view_t *v, bool lost) {
     }
 }
 
-static void draw_grid(float scale_m, bool lost) {
+static void draw_grid(bool lost) {
+    static const float rings_m[] = {1.0f, 2.0f, 5.0f, 10.0f, 20.0f};
     uint16_t dim = lost ? RGB565(0, 40, 16) : COL_DIM;
     int mr = MAP_R;
-    for (int i = 1; i <= 5; i++) gfx_circle(CX, CY, mr * i / 5, dim);
+    for (int i = 0; i < 5; i++) gfx_circle(CX, CY, (int)lroundf(map_px(rings_m[i])), dim);
+    gfx_circle(CX, CY, mr, dim);
     gfx_line(CX - mr, CY, CX + mr, CY, dim);
     gfx_line(CX, CY - mr, CX, CY + mr, dim);
     if (lost) return;
-    /* labels on ring 2 and ring 5, upper right like the mockup */
-    const int rings[2] = {2, 5};
-    for (int k = 0; k < 2; k++) {
+    /* 1 m ring is too small to label */
+    for (int i = 1; i < 5; i++) {
         char lbl[8];
-        float m = scale_m * (float)rings[k] / 5.0f;
-        if (m < 10.0f && m != (int)m) snprintf(lbl, sizeof(lbl), "%.1fM", m);
-        else snprintf(lbl, sizeof(lbl), "%dM", (int)m);
+        snprintf(lbl, sizeof(lbl), "%d", (int)rings_m[i]);
         float x, y;
-        map_xy((float)(mr * rings[k] / 5), 0.70f, &x, &y);
-        gfx_text((int)x - 2, (int)y - 8, lbl, 1, COL_MID);
+        map_xy(map_px(rings_m[i]), i == 4 ? 0.42f : 0.78f, &x, &y);   /* 20 apart from 10 */
+        gfx_text((int)x + 1, (int)y - 8, lbl, 1, COL_MID);
     }
 }
 
@@ -183,10 +180,8 @@ static void draw_user(void) {
     gfx_fill_tri(CX, CY - 7 * s, CX + 5 * s, CY + 5 * s, CX, CY + 2 * s, RGB565(40, 200, 90));
 }
 
-static void draw_targets(const nav_view_t *v, float scale_m, uint32_t t) {
-    float px_per_m = (float)MAP_R / scale_m;
-    float d = v->range_m * px_per_m;
-    if (d > (float)MAP_R) d = (float)MAP_R;
+static void draw_targets(const nav_view_t *v, uint32_t t) {
+    float d = map_px(v->range_m);
 
     if (!v->have_target) {
         /* direction unknown: the artifact is somewhere on this circle */
@@ -201,7 +196,8 @@ static void draw_targets(const nav_view_t *v, float scale_m, uint32_t t) {
     }
     float x, y;
     map_xy(d, v->target_rad, &x, &y);
-    float rt = v->target_spread_m * px_per_m;
+    /* keep the angular width of the uncertainty: spread/range of the circle at d */
+    float rt = v->range_m > 0.1f ? d * v->target_spread_m / v->range_m : (float)MAP_R;
     if (rt < 5.0f) rt = 5.0f;
     if (rt > (float)MAP_R) rt = (float)MAP_R;
     float rr = rt * 0.5f;
@@ -242,9 +238,8 @@ static void draw_bar(const nav_view_t *v, bool lost) {
 
 static void draw_frame(const nav_view_t *v, uint32_t t) {
     bool lost = v->state == NAV_LOST;
-    float scale_m = map_scale(v);
     draw_base(v, lost);
-    draw_grid(scale_m, lost);
+    draw_grid(lost);
 
     if (lost) {
         text(100, "NO SIGNAL", 3, COL_RED);
@@ -252,7 +247,7 @@ static void draw_frame(const nav_view_t *v, uint32_t t) {
         char buf[24];
         fmt_range(buf, sizeof(buf), v->range_m);
         text(166, buf, 3, COL_BRIGHT);
-        draw_targets(v, scale_m, t);
+        draw_targets(v, t);
         draw_user();
     }
     if (HAS_BAR) draw_bar(v, lost);
