@@ -307,7 +307,9 @@ void uwb_initiator_task(void *pvParameters) {
     static dwt_txconfig_t txconfig = { .PGdly = 0xC2, .power = 0x07274767 };
     dwt_configuretxrf(&txconfig);
 
-    dwt_setleds(DWT_LEDS_ENABLE);
+    dwt_setleds(DWT_LEDS_DISABLE);          // make sure GPIO2 is not in LED (blink) mode
+    dwt_setgpiodirection(GxM2, 0);          // GPIO2 = output (0 = output, 1 = input)
+    dwt_setgpiovalue(GxM2, GxP2);
     dwt_setrxantennadelay(ANT_DELAY_DEFAULT);
     dwt_settxantennadelay(ANT_DELAY_DEFAULT);
     dwt_setrxaftertxdelay(0);
