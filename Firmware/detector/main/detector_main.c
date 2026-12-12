@@ -16,7 +16,12 @@
 #define PIN_BUZZER          GPIO_NUM_14  // Pin 11 (D14/T6) -> R5 (220R) -> BUZZER U2
 // Buzzer U2 is passive: it only clicks on DC and needs a tone. 0 = plain on/off (active buzzer).
 #define BUZZER_TONE_HZ      2700         // typical resonance of small buzzers; try 2000..4000 for the loudest
-#define BEEP_MS             40           // long enough for the tone to be heard (was 15)
+#define BEEP_MS             80           // loudness grows with beep length up to ~100 ms
+// Optional push-pull drive: move the buzzer's other leg from GND to this pin and the ESP32
+// drives it in antiphase, doubling the voltage swing (about 4x the power, +6 dB).
+// -1 = buzzer to GND as on the schematic.
+#define PIN_BUZZER_B        (-1)         // plain number, e.g. 27 (D27 is free on Echo)
+#define BUZZER_DUTY_FULL    1024         // 10-bit duty: 1024 = 100 %
 #define PIN_LED             GPIO_NUM_12  // Pin 12 (D12/T5) -> LED D2 -> R4 (1k)
 #define UWB_PIN_CS          GPIO_NUM_5   // Pin 23 (D5)     -> R2 (10k) -> BU01 Pin 17 (CSn)
 #define UWB_PIN_MOSI        GPIO_NUM_23  // Pin 30 (D23)    -> BU01 Pin 18 (MOSI)
@@ -106,6 +111,15 @@ static void buzzer_init(void) {
         .hpoint = 0,
     };
     ledc_channel_config(&ch);
+#if PIN_BUZZER_B >= 0
+    ledc_channel_config_t chb = ch;
+    chb.gpio_num = PIN_BUZZER_B;
+    chb.channel = LEDC_CHANNEL_1;
+    chb.duty = BUZZER_DUTY_FULL;           // inverted: 100 % = held low while silent
+    chb.flags.output_invert = 1;           // antiphase to the first pin
+    ledc_channel_config(&chb);
+    gpio_set_drive_capability(PIN_BUZZER_B, GPIO_DRIVE_CAP_3);
+#endif
 #else
     gpio_reset_pin(PIN_BUZZER);
     gpio_set_direction(PIN_BUZZER, GPIO_MODE_OUTPUT);
@@ -116,8 +130,13 @@ static void buzzer_init(void) {
 
 static void buzzer_set(bool on) {
 #if BUZZER_TONE_HZ > 0
-    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, on ? 512 : 0);   // 50% square wave
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, on ? BUZZER_DUTY_FULL / 2 : 0);   // 50% square wave
     ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+#if PIN_BUZZER_B >= 0
+    // same 50 % but inverted -> opposite phase; when silent both pins sit low (no DC through the buzzer)
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, on ? BUZZER_DUTY_FULL / 2 : BUZZER_DUTY_FULL);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
+#endif
 #else
     gpio_set_level(PIN_BUZZER, on ? 1 : 0);
 #endif
