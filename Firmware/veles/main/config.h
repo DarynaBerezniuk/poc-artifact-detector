@@ -90,7 +90,7 @@
 /* Display: ST7735 1.8" 128x160 */
 #define ST7735_PANEL_W          128     /* native panel size, portrait */
 #define ST7735_PANEL_H          160
-#define ST7735_ROTATION         3       /* picture rotation in 90 deg clockwise steps: 0 = portrait, 1 = 90 CW, 2 = 180, 3 = 90 CCW */
+#define ST7735_ROTATION         1       /* picture rotation in 90 deg clockwise steps: 0 = portrait, 1 = 90 CW, 2 = 180, 3 = 90 CCW */
 #define ST7735_BGR              1       /* 0 if red and blue are swapped */
 #define ST7735_X_OFFSET         0       /* "green tab" modules: 2 (native panel columns) */
 #define ST7735_Y_OFFSET         0       /* "green tab" modules: 1 (native panel rows) */
