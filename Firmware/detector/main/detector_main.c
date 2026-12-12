@@ -93,7 +93,7 @@ void geiger_feedback_task(void *pvParameters) {
 
     gpio_config(&io_conf);
     gpio_set_level(PIN_BUZZER, 0);
-    gpio_set_level(PIN_LED, 0);
+    gpio_set_level(PIN_LED, 1);   // LED stays on; only the buzzer follows the distance
 
     while (1) {
         float dist = current_filtered_distance;   // take one snapshot
@@ -109,12 +109,10 @@ void geiger_feedback_task(void *pvParameters) {
         uint32_t delay_ms = (uint32_t)(1200.0f - (ratio * 1160.0f));
 
         gpio_set_level(PIN_BUZZER, 1);
-        gpio_set_level(PIN_LED, 1);
 
         vTaskDelay(ms_to_ticks(15));
 
         gpio_set_level(PIN_BUZZER, 0);
-        gpio_set_level(PIN_LED, 0);
 
         vTaskDelay(ms_to_ticks(delay_ms));
     }
