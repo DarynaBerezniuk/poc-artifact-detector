@@ -5,6 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/gpio.h"
+#include "driver/ledc.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_rom_sys.h"
@@ -13,6 +14,9 @@
 #include "deca_spi_esp32.h"
 #define TAG "DETECTOR_WROOM"
 #define PIN_BUZZER          GPIO_NUM_14  // Pin 11 (D14/T6) -> R5 (220R) -> BUZZER U2
+// Buzzer U2 is passive: it only clicks on DC and needs a tone. 0 = plain on/off (active buzzer).
+#define BUZZER_TONE_HZ      2700         // typical resonance of small buzzers; try 2000..4000 for the loudest
+#define BEEP_MS             40           // long enough for the tone to be heard (was 15)
 #define PIN_LED             GPIO_NUM_12  // Pin 12 (D12/T5) -> LED D2 -> R4 (1k)
 #define UWB_PIN_CS          GPIO_NUM_5   // Pin 23 (D5)     -> R2 (10k) -> BU01 Pin 17 (CSn)
 #define UWB_PIN_MOSI        GPIO_NUM_23  // Pin 30 (D23)    -> BU01 Pin 18 (MOSI)
@@ -82,9 +86,47 @@ static uint64_t get_rx_timestamp_u64(void) {
     return ts;
 }
 
+static void buzzer_init(void) {
+#if BUZZER_TONE_HZ > 0
+    ledc_timer_config_t tmr = {
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .timer_num = LEDC_TIMER_0,
+        .duty_resolution = LEDC_TIMER_10_BIT,
+        .freq_hz = BUZZER_TONE_HZ,
+        .clk_cfg = LEDC_AUTO_CLK,
+    };
+    ledc_timer_config(&tmr);
+    ledc_channel_config_t ch = {
+        .gpio_num = PIN_BUZZER,
+        .speed_mode = LEDC_LOW_SPEED_MODE,
+        .channel = LEDC_CHANNEL_0,
+        .timer_sel = LEDC_TIMER_0,
+        .intr_type = LEDC_INTR_DISABLE,
+        .duty = 0,
+        .hpoint = 0,
+    };
+    ledc_channel_config(&ch);
+#else
+    gpio_reset_pin(PIN_BUZZER);
+    gpio_set_direction(PIN_BUZZER, GPIO_MODE_OUTPUT);
+    gpio_set_level(PIN_BUZZER, 0);
+#endif
+    gpio_set_drive_capability(PIN_BUZZER, GPIO_DRIVE_CAP_3);   // strongest output
+}
+
+static void buzzer_set(bool on) {
+#if BUZZER_TONE_HZ > 0
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, on ? 512 : 0);   // 50% square wave
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+#else
+    gpio_set_level(PIN_BUZZER, on ? 1 : 0);
+#endif
+}
+
 void geiger_feedback_task(void *pvParameters) {
+    buzzer_init();
     gpio_config_t io_conf = {
-        .pin_bit_mask = (1ULL << PIN_BUZZER) | (1ULL << PIN_LED),
+        .pin_bit_mask = (1ULL << PIN_LED),
         .mode = GPIO_MODE_OUTPUT,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .pull_up_en = GPIO_PULLUP_DISABLE,
@@ -92,7 +134,6 @@ void geiger_feedback_task(void *pvParameters) {
     };
 
     gpio_config(&io_conf);
-    gpio_set_level(PIN_BUZZER, 0);
     gpio_set_level(PIN_LED, 1);   // LED stays on; only the buzzer follows the distance
 
     while (1) {
@@ -108,11 +149,11 @@ void geiger_feedback_task(void *pvParameters) {
         float ratio = (DIST_MAX_M - dist) / (DIST_MAX_M - DIST_MIN_M);
         uint32_t delay_ms = (uint32_t)(1200.0f - (ratio * 1160.0f));
 
-        gpio_set_level(PIN_BUZZER, 1);
+        buzzer_set(true);
 
-        vTaskDelay(ms_to_ticks(15));
+        vTaskDelay(ms_to_ticks(BEEP_MS));
 
-        gpio_set_level(PIN_BUZZER, 0);
+        buzzer_set(false);
 
         vTaskDelay(ms_to_ticks(delay_ms));
     }
