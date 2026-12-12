@@ -40,12 +40,17 @@
 #define TX_DONE_TIMEOUT_US      5000         // max wait for poll TX to complete
 #define RESP_WAIT_TIMEOUT_US    25000        // max wait for response from the other BU01
 #define STATUS_POLL_STEP_US     200          // status register polling step
+#define CLOCK_CORRECT           1            // remove the crystal offset between the two boards (as Bear/Veles)
+#define RANGE_BIAS_M            0.0f         // constant correction, measure with a tape if needed
+#define DIST_LOG_MS             1000         // print distance + clock offset this often
+
 #define MSG_FUNC_POLL           0xE0
 #define MSG_FUNC_RESP           0xE1
 #define MSG_MIN_RESP_LEN        18           // 10 hdr + 4 poll_rx_ts + 4 resp_tx_ts (CRC excluded)
 
 
 static volatile float current_filtered_distance = -1.0f;
+static float last_clock_ppm = 0.0f;
 static dwt_config_t config_structure = {
     .chan = 2,
     .prf = DWT_PRF_64M,
@@ -250,6 +255,16 @@ static bool uwb_do_ranging(uint8_t seq, float *dist_out) {
         return false;
     }
 
+    // The artifact's reply delay (~2.9 ms) is timed by its own crystal. A few ppm of
+    // frequency difference between the boards make it look longer or shorter and shift
+    // the distance by metres (8 ppm ~ 3.5 m). The receiver measures the offset in its
+    // carrier integrator, so it is removed below.
+    double clock_ratio = 0.0;
+#if CLOCK_CORRECT
+    clock_ratio = (double)dwt_readcarrierintegrator() * (FREQ_OFFSET_MULTIPLIER * HERTZ_TO_PPM_MULTIPLIER_CHAN_2 / 1.0e6);
+#endif
+    last_clock_ppm = (float)(clock_ratio * 1.0e6);
+
     uint32_t frame_len = dwt_read32bitreg(RX_FINFO_ID) & RX_FINFO_RXFLEN_MASK;
 
     if (frame_len < (MSG_MIN_RESP_LEN + 2) || frame_len > sizeof(rx_buffer)) {
@@ -274,8 +289,8 @@ static bool uwb_do_ranging(uint8_t seq, float *dist_out) {
     int64_t rtd_init = (int32_t)(resp_rx_ts - poll_tx_ts);
     int64_t rtd_resp = (int32_t)(resp_tx_ts - poll_rx_ts);
 
-    double tof = ((rtd_init - rtd_resp) / 2.0) * DWT_TIME_UNITS;
-    float dist_m = (float)(tof * SPEED_OF_LIGHT);
+    double tof = ((rtd_init - rtd_resp * (1.0 - clock_ratio)) / 2.0) * DWT_TIME_UNITS;
+    float dist_m = (float)(tof * SPEED_OF_LIGHT) + RANGE_BIAS_M;
 
     if (dist_m < -0.5f || dist_m >= 30.0f) {
         return false;
@@ -341,6 +356,8 @@ void uwb_initiator_task(void *pvParameters) {
     
     TickType_t last_valid_tick = 0;
     TickType_t last_nodet_log = xTaskGetTickCount() - pdMS_TO_TICKS(NO_ARTIFACT_LOG_MS);
+    TickType_t last_dist_log = 0;
+    float last_raw_m = 0.0f;
     
     while (1) {
         float dist_m = 0.0f;
@@ -358,6 +375,7 @@ void uwb_initiator_task(void *pvParameters) {
         TickType_t now = xTaskGetTickCount();
     
         if (got_valid) {
+            last_raw_m = dist_m;
             last_valid_tick = now;
             if (!artifact_present) {
                 artifact_present = true;
@@ -376,6 +394,13 @@ void uwb_initiator_task(void *pvParameters) {
                 ESP_LOGW(TAG, "Artifact not found");
                 last_nodet_log = now;
             }
+        }
+
+        if (artifact_present && (now - last_dist_log) >= pdMS_TO_TICKS(DIST_LOG_MS)) {
+            last_dist_log = now;
+            ESP_LOGI(TAG, "DIST raw %.2f m, filtered %.2f m | clock offset %.2f ppm (%s)",
+                     last_raw_m, current_filtered_distance, last_clock_ppm,
+                     CLOCK_CORRECT ? "corrected" : "NOT corrected");
         }
 
         vTaskDelay(ms_to_ticks(POLL_PERIOD_MS));
