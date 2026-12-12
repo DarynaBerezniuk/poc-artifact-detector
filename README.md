@@ -1,83 +1,153 @@
 <h1 align="center">S.T.A.L.K.E.R. Artifact Detectors</h1>
 <p align="center"><i>Principles of Computer Organisation & Embedded project</i></p>
 <div align="center">
-<a href="https://github.com/DarynaBerezniuk">Daryna Berezniuk,</a>
+  <a href="">Daryna Berezniuk,</a>
 <a href="https://github.com/Den-Kachanov">Denys Kachanov,</a>
-<a href="https://github.com/shyrokovapn-ai">Anastasiia Shyrokova</a><br>
+  <a href="https://github.com/shyrokovapn-ai">Anastasiia Shyrokova</a>
+
 <a href="https://github.com/DoktorTomato">Mentor: Ivan Shevchuk</a>
-</div>
+
+<a></a>
+</div>  
 
 ---
 
-A recreation of three artifact detectors from *S.T.A.L.K.E.R. 2: Heart of Chornobyl* — **Echo** (Відгук), **Bear** (Ведмідь) and **Veles** (Велес) — built with Ultra-Wideband (UWB) radio. The "artifact" is a small battery-powered UWB beacon that can be hidden and searched for.
+This project is part of ***Principles of Computer Organisation*** and ***Embedded*** courses. It is a recreation of three artifact detectors from the game *S.T.A.L.K.E.R. 2: Heart of Chornobyl* using BLE and UWB technologies. Mentioned detectors are "**Echo**" detector (Відгук), "**Bear**" detector (Ведмідь) and "**Veles**" detector (Велес).
 
-## How it works
+---
 
-Every board uses an Ai-Thinker **BU01** UWB module (Decawave **DW1000**). The detector sends a poll, the artifact answers after a fixed 2.87 ms, and the detector turns the signal's travel time into a distance (≈10 cm precision; the crystal offset between the boards is corrected).
+## Table of contents
+- [Overview](#overview)
+- [Features](#features)  _(in progress)_
+- [Repository structure](#repository-structure) _(in progress)_
+- [Bill of materials](#bill-of-materials) _(in progress)_
+- [Firmware](#firmware) _(to be done)_
+- [Usage](#usage) _(to be done)_
+- [Documentation](#documentation) _(in progress)_
+- [Contact & support](#contact--support)
+- [Acknowledgments](#acknowledgments)
 
-| Detector | Shows | How |
-|----------|-------|-----|
-| **Echo** | Beeps faster as you get closer | Distance only |
-| **Bear** | Arrow + distance on a round display | Distance + walking (IMU, magnetometer, steps) + particle filter |
-| **Veles** | Artifact as a dot on a map around you | Same as Bear, drawn as a map |
+---
 
-## Repository
+## Overview
+
+### What is our project about?
+The goal of this project is to create three functional “artifact” detectors based on the game *S.T.A.L.K.E.R. 2: Heart of Chornobyl*. The detectors work by providing a more precise location of an artifact as the user approaches it. Since the game’s world is fictional, in the context of our project, an artifact is BLE beacon/UWB board, a separate device that emits a signal that can be located (read more in [features](#features) section). Depending on the type of detector, its operating principle varies between raw BLE and UWB with PDoA technique. 
+
+While this project is inspired by the game, our research will also be relevant in areas such as locating missing item that acts as a beacon.
+
+### Detectors' properties
+| Detector type  | Specification                                                                              |
+|----------------|--------------------------------------------------------------------------------------------|
+| Echo detector  | The closer we get to the “artifact,” the more frequently the indicator flashes and beeps.  |
+| Bear detector  | Shows the direction to the nearest “artifact” and also indicates the approximate distance. |
+| Veles detector | Clearly indicates the position of the “artifact” relative to the user on the screen.       |
+
+### Project status
+- **Current Version:** Proof of concept.
+- **Development Status:** Artifact in development.
+- **Last Updated:** 28.10.2026.
+
+### Work distribution
+- [Daryna Berezniuk](https://github.com/DarynaBerezniuk) &#8212; hardware & documenting;
+- [Denys Kachanov](https://github.com/Den-Kachanov) &#8212; main software;
+- [Anastasiia Shyrokova](https://github.com/shyrokovapn-ai) &#8212; design & software help.
+---
+## Features
+
+This project involves creating three devices, each with its own unique features, that point to a specific beacon.
+
+| Detector type | Technology used | Components needed |
+|---------------|-----------------|-------------------|
+|Echo detector| ||
+
+### Hardware features
+- To be done
+
+### Software features
+- To be done
+### Design features
+- To be done
+
+---
+## Repository structure
+```
+.
+├── README.md
+├── Results
+│   └── media
+├── Build
+│   ├── BOM
+│   ├── PCB
+│   └── CAD
+├── Firmware
+└── Docs
 
 ```
-Build/CAD/        3D-printable cases (bear, echo, veles)
-Build/PCB/        schematics of every board
-Firmware/
-  artifact_1/     artifact  (ESP32-C3)
-  detector/       Echo      (ESP32)
-  bear/           Bear      (ESP32) + docs/, tools/host (PC simulation, log replay)
-  veles/          Veles     (ESP32) + tools/host
-```
 
-## Hardware
+### Directory Descriptions
 
-Power (all boards): USB → TP4056 → LiPo 3.7 V 1200 mAh → switch → MT3608 (5 V) → dev board (3.3 V for the BU01 and sensors), with 220 µF capacitors next to the BU01.
+- **Build/**: All files needed to physically construct the hardware:
+    - **CAD/**: 3D models.
+    - **PCB/**: Circuit board design files.
+    - **BOM/**: Complete bill of materials.
+- **Docs/**: All documents related to this project, such as reports.
+- **Firmware/**: All code related to the project.
+- **Results/**: Results of our work.
+    - **media/**: pictures/videos of our results.
 
-| Board | BU01 (SPI) | Other |
-|-------|------------|-------|
-| Artifact (ESP32-C3) | CS 7, MOSI 6, MISO 5, CLK 4, IRQ 3 | RGB LED on GPIO0 |
-| Echo (ESP32) | CS D5, MOSI D23, MISO D19, CLK D18, IRQ D4 | Passive buzzer D14, LED D12 |
-| Bear (ESP32) | as Echo | GY-521 + GY-271 on I²C (D21/D22); GC9A01 1.28" display: SCL D14, SDA D13, CS D26, DC D27, RST D16, BLK D32 |
-| Veles (ESP32) | as Echo | as Bear, with a 1.8" ST7735 display |
+This section will be updated during active development.
 
-## Build and flash
+## Bill of Materials (BOM)
 
-ESP-IDF **v6.1**:
 
-```bash
-cd Firmware/<artifact_1|detector|bear|veles>
-idf.py set-target esp32          # esp32c3 for artifact_1
-idf.py build flash monitor
-```
+### Component Tables
 
-Navigation tests on a PC: `cd Firmware/veles/tools/host && make test`.
+| Category        | Component        | Specification                   | Quantity | Estimated Cost | Notes                     |
+|-----------------|------------------|---------------------------------|----------|----------------|---------------------------|
+| **Electronics** |                  |                                 |          |                |                           |
+|                 | Microcontroller  | ESP32 | 1        | -        |                           |
+| **Other**       |                  |                                 |          |                |                           |
+|                 | Power Supply     | -             | -      | -         |                           |
+
+**Total Estimated Cost**: to be estimated.
+
+---
+
+## Firmware
+
+To be done.
+
+---
 
 ## Usage
+To be done.
 
-1. **Artifact**: switch on and hide; the LED "breathes".
-2. **Echo**: switch on; it beeps faster as you approach (silent beyond 12 m).
-3. **Bear / Veles**:
-   - Switch on screen up and hold still for 2 s.
-   - To calibrate the compass: switch on screen down and rotate the device in all directions for 20 s.
-   - Then walk: the direction appears after a few metres, faster if you turn.
+---
 
-## Troubleshooting
+## Documentation
+To be done.
 
-| Problem | Fix |
-|---------|-----|
-| `undefined reference to 'app_main'` | `rm -rf build sdkconfig`, then `idf.py set-target …` and build again |
-| `UWB ok 0 fail 10` / artifact prints `NO DETECTOR` | Only one detector on; check BU01 power, solder and antenna |
-| Permanent `MAG!` | Recalibrate the compass, keep away from metal |
+---
 
-## Team
+## Contact & support
 
-- [Daryna Berezniuk](https://github.com/DarynaBerezniuk) — hardware & documenting — berezniuk.pn@ucu.edu.ua
-- [Denys Kachanov](https://github.com/Den-Kachanov) — software — kachanov.pn@ucu.edu.ua
-- [Anastasiia Shyrokova](https://github.com/shyrokovapn-ai) — design & software help — shyrokova.pn@ucu.edu.ua
-- Mentor: [Ivan Shevchuk](https://github.com/DoktorTomato) — shevchuk.pn@ucu.edu.ua
+### Developers
+- [Daryna Berezniuk](https://github.com/DarynaBerezniuk) &#8212; Robotics student &#8212; [berezniuk.pn@ucu.edu.ua](mailto:berezniuk.pn@ucu.edu.ua);
+- [Denys Kachanov](https://github.com/Den-Kachanov) &#8212; Robotics student &#8212; [kachanov.pn@ucu.edu.ua](mailto:kachanov.pn@ucu.edu.ua);
+- [Anastasiia Shyrokova](https://github.com/shyrokovapn-ai) &#8212; Computer Science student &#8212; [shyrokova.pn@ucu.edu.ua](mailto:shyrokova.pn@ucu.edu.ua).
 
-Supported by the Applied Science Faculty, Ukrainian Catholic University. Inspired by *[S.T.A.L.K.E.R. 2: Heart of Chornobyl](https://en.wikipedia.org/wiki/S.T.A.L.K.E.R._2:_Heart_of_Chornobyl)*.
+---
+
+## Acknowledgments
+
+### Support
+
+We thank our mentor for providing full support in this project:
+- [Ivan Shevchuk](https://github.com/DoktorTomato) &#8212; Computer Science student &#8212; [shevchuk.pn@ucu.edu.ua](mailto:shevchuk.pn@ucu.edu.ua).
+
+
+This project is supported by Applied Science Faculty of Ukrainian Catholic University as part of the ***Principles of Computer Organization*** and ***Embedded*** courses. 
+
+### Inspiration & References
+This project is inspired by the game *[S.T.A.L.K.E.R. 2: Heart of Chornobyl](https://en.wikipedia.org/wiki/S.T.A.L.K.E.R._2:_Heart_of_Chornobyl)*.
