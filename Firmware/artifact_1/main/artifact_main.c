@@ -167,7 +167,34 @@ static bool uwb_bringup(void) {
         return false;
     }
     dw1000_spi_set_speed(SPI_FAST_HZ);
+
+    // Self-test 1: is the fast SPI clean? A bad bus can still read the ID at 500 kHz
+    // but corrupt the radio settings written at full speed, leaving a deaf receiver.
+    int spi_bad = 0;
+    for (int i = 0; i < 200; i++) {
+        if (dwt_readdevid() != 0xDECA0130) spi_bad++;
+    }
+    if (spi_bad) {
+        ESP_LOGE(TAG, "SPI at %d Hz unreliable (%d/200 bad ID reads), falling back to 1 MHz", SPI_FAST_HZ, spi_bad);
+        dw1000_spi_set_speed(1000000);
+    } else {
+        ESP_LOGI(TAG, "SPI at %d Hz OK (200/200 ID reads)", SPI_FAST_HZ);
+    }
+
     dwt_configure(&config_structure);
+
+    // Self-test 2: read the channel settings back.
+    uint32_t chan_expect = (uint32_t)config_structure.chan | ((uint32_t)config_structure.chan << 4) |
+                           ((uint32_t)config_structure.prf << 18) |
+                           ((uint32_t)config_structure.txCode << 22) | ((uint32_t)config_structure.rxCode << 27);
+    uint32_t chan_read = dwt_read32bitreg(CHAN_CTRL_ID);
+    if (chan_read == chan_expect) {
+        ESP_LOGI(TAG, "radio settings OK: CHAN_CTRL=0x%08lX (channel %d, code %d)",
+                 (unsigned long)chan_read, config_structure.chan, config_structure.txCode);
+    } else {
+        ESP_LOGE(TAG, "radio settings MISMATCH: CHAN_CTRL=0x%08lX, expected 0x%08lX -> radio is on the wrong channel/code",
+                 (unsigned long)chan_read, (unsigned long)chan_expect);
+    }
 
     static dwt_txconfig_t txconfig = { .PGdly = 0xC2, .power = 0x07274767 };
     dwt_configuretxrf(&txconfig);
@@ -251,7 +278,10 @@ void uwb_responder_task(void *pvParameters) {
                 uint32_t dl = n_late - rep_late,   de = n_rxerr - rep_rxerr;
                 rep_polls = n_polls; rep_replies = n_replies; rep_late = n_late; rep_rxerr = n_rxerr;
                 if (dp == 0) {
-                    ESP_LOGW(TAG, "NO DETECTOR: 0 polls in the last second (rx errors: %lu)", (unsigned long)de);
+                    uint32_t st = dwt_read32bitreg(SYS_STATE_ID);
+                    ESP_LOGW(TAG, "NO DETECTOR: 0 polls in the last second (rx errors: %lu) | SYS_STATE=0x%08lX (pmsc %lu, rx %lu) SYS_STATUS=0x%08lX",
+                             (unsigned long)de, (unsigned long)st, (unsigned long)((st >> 16) & 0xF),
+                             (unsigned long)((st >> 8) & 0x1F), (unsigned long)dwt_read32bitreg(SYS_STATUS_ID));
                 } else {
                     ESP_LOGI(TAG, "DETECTOR LINKED: %lu polls/s, %lu replies/s, late %lu, errors %lu, signal %.1f dBm",
                              (unsigned long)dp, (unsigned long)dr, (unsigned long)dl, (unsigned long)de, last_rx_dbm);
