@@ -193,7 +193,7 @@ static void publish(void) {
     p.y = pdr.y;
     p.path = pdr.path;
     p.steps = pdr.steps;
-    float h = madgwick_heading_rad(&filt) + SCREEN_UP_OFFSET_DEG * (float)M_PI / 180.0f;
+    float h = madgwick_heading_rad(&filt) + (SCREEN_UP_OFFSET_DEG + SCREEN_ROT_OFFSET_DEG) * (float)M_PI / 180.0f;
     h = fmodf(h, 2.0f * (float)M_PI);
     if (h < 0.0f) h += 2.0f * (float)M_PI;
     p.psi = h;
@@ -254,7 +254,7 @@ static void imu_step(float dt, bool count_steps) {
     portEXIT_CRITICAL(&pose_lock);
 
     if (count_steps && stepdet_update(&sdet, an, now_ms())) {
-        pdr_step(&pdr, madgwick_heading_rad(&filt) + SCREEN_UP_OFFSET_DEG * (float)M_PI / 180.0f);
+        pdr_step(&pdr, madgwick_heading_rad(&filt) + (SCREEN_UP_OFFSET_DEG + SCREEN_ROT_OFFSET_DEG) * (float)M_PI / 180.0f);
     }
 }
 

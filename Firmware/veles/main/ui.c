@@ -13,11 +13,15 @@
 /* The UI is designed for a 240x240 round screen (as on Bear); everything is scaled to the
  * largest circle that fits. A taller panel (e.g. ST7735 128x160) gets a status
  * bar below the circle. */
-#define R_OUT   ((LCD_W < LCD_H ? LCD_W : LCD_H) / 2)
-#define CX      (LCD_W / 2)
-#define CY      R_OUT
-#define HAS_BAR (LCD_H - 2 * R_OUT >= 20)
-#define BAR_Y   (2 * R_OUT)
+#define R_OUT     ((LCD_W < LCD_H ? LCD_W : LCD_H) / 2)
+#define LANDSCAPE (LCD_W > LCD_H)
+#define CX        (LANDSCAPE ? R_OUT : LCD_W / 2)
+#define CY        R_OUT
+#define HAS_BAR   (!LANDSCAPE && LCD_H - 2 * R_OUT >= 20)   /* status bar below the circle */
+#define BAR_Y     (2 * R_OUT)
+#define HAS_SIDE  (LANDSCAPE && LCD_W - 2 * R_OUT >= 20)    /* status panel right of the circle */
+#define SIDE_X    (2 * R_OUT)
+#define SIDE_CX   ((SIDE_X + LCD_W) / 2)
 #define PI_F ((float)M_PI)
 
 #define COL_BG      RGB565(0, 14, 4)
@@ -75,6 +79,10 @@ void ui_boot_progress(const char *line1, const char *line2, float progress) {
         char pct[16];
         snprintf(pct, sizeof(pct), "%d%%", (int)(progress * 100.0f));
         gfx_text_center(CX, BAR_Y + (LCD_H - BAR_Y - 14) / 2, pct, 2, COL_MID);
+    } else if (HAS_SIDE) {
+        char pct[16];
+        snprintf(pct, sizeof(pct), "%d%%", (int)(progress * 100.0f));
+        gfx_text_center(SIDE_CX, LCD_H / 2 - 4, pct, 1, COL_MID);
     }
     gfx_present();
 }
@@ -236,6 +244,41 @@ static void draw_bar(const nav_view_t *v, bool lost) {
     if (!v->mag_ok) gfx_text(LCD_W - 2 - gfx_text_width("MAG!", 1), y, "MAG!", 1, COL_AMBER);
 }
 
+/* Narrow panel (32 px, 5 characters per line) for the landscape layout. */
+static void draw_side(const nav_view_t *v, bool lost) {
+    gfx_line(SIDE_X + 1, 4, SIDE_X + 1, LCD_H - 5, COL_DIM);
+    int cx = SIDE_CX + 1;
+
+    /* trend: arrow up = warmer, arrow down = colder */
+    if (!lost) {
+        uint16_t tc = v->trend < 0 ? COL_BRIGHT : v->trend > 0 ? COL_AMBER : COL_MID;
+        if (v->trend < 0) {
+            gfx_fill_tri(cx, 8, cx - 8, 22, cx + 8, 22, tc);
+            gfx_text_center(cx, 27, "WARM", 1, tc);
+        } else if (v->trend > 0) {
+            gfx_fill_tri(cx, 22, cx - 8, 8, cx + 8, 8, tc);
+            gfx_text_center(cx, 27, "COLD", 1, tc);
+        } else {
+            gfx_fill_tri(cx - 8, 14, cx + 8, 14, cx, 16, tc);
+            gfx_fill_tri(cx - 8, 16, cx + 8, 14, cx + 8, 16, tc);
+            gfx_text_center(cx, 27, "SAME", 1, tc);
+        }
+    }
+
+    /* hint, up to two short lines */
+    const char *l1, *l2;
+    uint16_t hc = COL_AMBER;
+    if (lost) { l1 = "NO"; l2 = "SIGNL"; hc = COL_RED; }
+    else if (v->state == NAV_CLOSE) { l1 = "VERY"; l2 = "CLOSE"; }
+    else if (v->have_mirror) { l1 = "STEP"; l2 = "SIDE"; }
+    else if (!v->have_target) { l1 = "WALK"; l2 = "ROUND"; }
+    else { l1 = "GO TO"; l2 = "DOT"; hc = COL_MID; }
+    gfx_text_center(cx, 54, l1, 1, hc);
+    gfx_text_center(cx, 64, l2, 1, hc);
+
+    if (!v->mag_ok) gfx_text_center(cx, LCD_H - 14, "MAG!", 1, COL_AMBER);
+}
+
 static void draw_frame(const nav_view_t *v, uint32_t t) {
     bool lost = v->state == NAV_LOST;
     draw_base(v, lost);
@@ -251,6 +294,7 @@ static void draw_frame(const nav_view_t *v, uint32_t t) {
         draw_user();
     }
     if (HAS_BAR) draw_bar(v, lost);
+    else if (HAS_SIDE) draw_side(v, lost);
     else if (!v->mag_ok) text(214, "MAG!", 2, COL_AMBER);
 }
 

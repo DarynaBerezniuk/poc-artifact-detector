@@ -31,7 +31,8 @@
 #define IMU_AXIS_SIGN           {1, 1, 1}       /* Veles: GY-521 and GY-271 both read +Z out of the screen */
 #define MAG_AXIS_IDX            {0, 1, 2}
 #define MAG_AXIS_SIGN           {1, 1, 1}
-#define SCREEN_UP_OFFSET_DEG    0.0f
+#define SCREEN_UP_OFFSET_DEG    0.0f    /* mounting correction; the display rotation below is added automatically */
+#define SCREEN_ROT_OFFSET_DEG   (90.0f * ST7735_ROTATION)
 
 #define STEP_LENGTH_M           0.40f   /* measured on the 11 Dec walk; the filter learns 0.6..1.5x of this */
 #define STEP_THRESHOLD_G        0.05f
@@ -87,11 +88,12 @@
 #define NAV_FAR_M               12.0f
 
 /* Display: ST7735 1.8" 128x160 */
-#define ST7735_WIDTH            128
-#define ST7735_HEIGHT           160
-#define ST7735_X_OFFSET         0       /* "green tab" modules: 2 */
-#define ST7735_Y_OFFSET         0       /* "green tab" modules: 1 */
-#define ST7735_MADCTL           0xC8    /* 0xC8 = BGR, 0xC0 = RGB (swap if red/blue are swapped); 0x08 = rotated 180 */
+#define ST7735_PANEL_W          128     /* native panel size, portrait */
+#define ST7735_PANEL_H          160
+#define ST7735_ROTATION         3       /* picture rotation in 90 deg clockwise steps: 0 = portrait, 1 = 90 CW, 2 = 180, 3 = 90 CCW */
+#define ST7735_BGR              1       /* 0 if red and blue are swapped */
+#define ST7735_X_OFFSET         0       /* "green tab" modules: 2 (native panel columns) */
+#define ST7735_Y_OFFSET         0       /* "green tab" modules: 1 (native panel rows) */
 #define ST7735_INVERT           0       /* 1 if colours look inverted */
 #define ST7735_CLOCK_HZ         27000000
 

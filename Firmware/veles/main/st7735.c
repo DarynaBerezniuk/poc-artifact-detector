@@ -13,6 +13,17 @@
 
 #define DELAY_FLAG      0x80
 
+/* MADCTL for each rotation (MY 0x80, MX 0x40, MV 0x20), plus colour order */
+static const uint8_t madctl_rot[4] = {0xC0, 0xA0, 0x00, 0x60};
+#define MADCTL_VALUE    (madctl_rot[ST7735_ROTATION & 3] | (ST7735_BGR ? 0x08 : 0x00))
+#if ST7735_ROTATION & 1
+#define OFF_X ST7735_Y_OFFSET   /* MV swaps rows and columns */
+#define OFF_Y ST7735_X_OFFSET
+#else
+#define OFF_X ST7735_X_OFFSET
+#define OFF_Y ST7735_Y_OFFSET
+#endif
+
 typedef struct {
     uint8_t cmd;
     uint8_t len;        /* data bytes; DELAY_FLAG set = wait `delay_ms` after */
@@ -35,7 +46,7 @@ static const lcd_cmd_t init_seq[] = {
     {0xC4, 2, {0x8A, 0xEE}, 0},                                     /* PWCTR5 */
     {0xC5, 1, {0x0E}, 0},                                           /* VMCTR1 */
     {ST7735_INVERT ? 0x21 : 0x20, 0, {0}, 0},                       /* INVON / INVOFF */
-    {0x36, 1, {ST7735_MADCTL}, 0},                                  /* MADCTL */
+    {0x36, 1, {0}, 0},                                              /* MADCTL, value set in lcd_init */
     {0x3A, 1, {0x05}, 0},                                           /* COLMOD 16-bit */
     {0xE0, 16, {0x02, 0x1C, 0x07, 0x12, 0x37, 0x32, 0x29, 0x2D,
                 0x29, 0x25, 0x2B, 0x39, 0x00, 0x01, 0x03, 0x10}, 0}, /* GMCTRP1 */
@@ -73,8 +84,8 @@ static void lcd_data(const uint8_t *d, size_t len) {
 }
 
 static void lcd_window(int x0, int y0, int x1, int y1) {
-    x0 += ST7735_X_OFFSET; x1 += ST7735_X_OFFSET;
-    y0 += ST7735_Y_OFFSET; y1 += ST7735_Y_OFFSET;
+    x0 += OFF_X; x1 += OFF_X;
+    y0 += OFF_Y; y1 += OFF_Y;
     uint8_t c[4] = {x0 >> 8, x0 & 0xFF, x1 >> 8, x1 & 0xFF};
     uint8_t r[4] = {y0 >> 8, y0 & 0xFF, y1 >> 8, y1 & 0xFF};
     lcd_cmd(0x2A);
@@ -132,7 +143,12 @@ esp_err_t lcd_init(void) {
     for (size_t i = 0; i < sizeof(init_seq) / sizeof(init_seq[0]); i++) {
         const lcd_cmd_t *c = &init_seq[i];
         lcd_cmd(c->cmd);
-        lcd_data(c->data, c->len & ~DELAY_FLAG);
+        if (c->cmd == 0x36) {
+            uint8_t m = MADCTL_VALUE;
+            lcd_data(&m, 1);
+        } else {
+            lcd_data(c->data, c->len & ~DELAY_FLAG);
+        }
         if (c->len & DELAY_FLAG) vTaskDelay(pdMS_TO_TICKS(c->delay_ms));
     }
     return ESP_OK;

@@ -12,7 +12,7 @@ Handheld direction finder for the S.T.A.L.K.E.R. Artifact. One BU01 measures the
 | GY-521 MPU-6050 + GY-271 HMC5883L (0x1E) (I2C) | SDA 21, SCL 22 |
 | ST7735 1.8" 128x160 (SPI3) | SCL 14, SDA 13, CS 26, DC 27, RST 16, BLK 32 |
 
-All pins live in `main/pins.h`. If ST7735 colours are swapped, the image is shifted or upside down, adjust `ST7735_MADCTL`, `ST7735_X/Y_OFFSET` or `ST7735_INVERT` in `main/config.h`.
+All pins live in `main/pins.h`. If ST7735 colours are swapped, the image is shifted or upside down, adjust `ST7735_ROTATION` (0 portrait, 3 = 90 deg anticlockwise, landscape with a side panel), `ST7735_BGR`, `ST7735_X/Y_OFFSET` or `ST7735_INVERT` in `main/config.h`.
 
 ## Build
 
