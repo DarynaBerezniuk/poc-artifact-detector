@@ -12,7 +12,7 @@
 
 ---
 
-This project is part of ***Principles of Computer Organisation*** and ***Embedded*** courses. It is a recreation of three artifact detectors from the game *S.T.A.L.K.E.R. 2: Heart of Chornobyl* using BLE and UWB technologies. Mentioned detectors are "**Echo**" detector (Відгук), "**Bear**" detector(Ведмідь) and "**Veles**" detector (Велес).
+This project is part of ***Principles of Computer Organisation*** and ***Embedded*** courses. It is a recreation of three artifact detectors from the game *S.T.A.L.K.E.R. 2: Heart of Chornobyl* using BLE and UWB technologies. Mentioned detectors are "**Echo**" detector (Відгук), "**Bear**" detector (Ведмідь) and "**Veles**" detector (Велес).
 
 ---
 
